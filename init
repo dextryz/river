@@ -1,0 +1,79 @@
+#!/bin/sh
+
+# === ENVIRONMENT ===
+export WLR_NO_HARDWARE_CURSORS=1
+#export GDK_SCALE=2
+#export QT_SCALE_FACTOR=2
+#export XCURSOR_SIZE=32
+
+export WLR_RENDERER=vulkan
+
+export WLR_DRM_NO_ATOMIC=1        # helps on some drivers
+export LIBVA_DRIVER_NAME=radeonsi  # or nvidia/iHD depending on your GPU
+export MOZ_ENABLE_WAYLAND=1
+export CLUTTER_BACKEND=wayland
+export SDL_VIDEODRIVER=wayland
+export _JAVA_AWT_WM_NONREPARENTING=1
+
+# === CURSOR ===
+riverctl xcursor-theme default 32
+
+# === INPUT ===
+riverctl input pointer-6127-25050-XCTECH_Legion_M6X_SE_Wired accel-profile flat
+#riverctl input pointer-6127-25050-XCTECH_Legion_M6X_SE_Wired pointer-accel 0
+riverctl input pointer-6127-25050-XCTECH_Legion_M6X_SE_Wired pointer-accel 0.5
+riverctl input pointer-10182-489-GXTP5100:00_27C6:01E9 natural-scroll enabled
+riverctl input pointer-10182-489-GXTP5100:00_27C6:01E9 tap enabled
+
+# === LAYOUT ===
+riverctl default-layout rivertile
+rivertile -view-padding 6 -outer-padding 6 &
+
+# === KEYBINDINGS ===
+mod="Super"
+
+riverctl map normal $mod Return spawn ghostty
+riverctl map normal $mod D spawn fuzzel
+riverctl map normal $mod Q close
+riverctl map normal $mod+Shift E exit
+riverctl map normal $mod J focus-view next
+riverctl map normal $mod K focus-view previous
+riverctl map normal $mod Period focus-output next
+riverctl map normal $mod Comma  focus-output previous
+riverctl map normal $mod+Shift J swap next
+riverctl map normal $mod+Shift K swap previous
+riverctl map normal $mod L send-layout-cmd rivertile "main-ratio +0.05"
+riverctl map normal $mod H send-layout-cmd rivertile "main-ratio -0.05"
+riverctl map normal $mod Space toggle-float
+riverctl map normal $mod F toggle-fullscreen
+
+# === TAGS ===
+for i in $(seq 1 9); do
+    tags=$((1 << ($i - 1)))
+    riverctl map normal $mod         $i set-focused-tags $tags
+    riverctl map normal $mod+Shift   $i set-view-tags $tags
+    riverctl map normal $mod+Control $i toggle-focused-tags $tags
+done
+riverctl map normal $mod 0 set-focused-tags $(( (1 << 32) - 1 ))
+
+# === APPEARANCE ===
+#riverctl background-color 0x1e1e2e
+#riverctl border-color-focused 0xcba6f7
+#riverctl border-color-unfocused 0x313244
+#riverctl border-width 2
+#riverctl border-width 9
+#riverctl border-color-focused 0xFF0000
+#riverctl border-color-unfocused 0x333333
+
+# Screen brightness
+ddcutil setvcp 10 45
+
+# === AUTOSTART ===
+#waybar &
+
+# === DISPLAY ===
+#wlr-randr --output DP-2 --mode 3840x2160@60 --scale 2.0
+wlr-randr --output DP-2 --mode 3840x2160@60 --scale 1.25 --pos 0,0
+wlr-randr --output eDP-1 --off
+
+swaybg -i ~/vault/02-areas/ryūjin.png -m fill &
