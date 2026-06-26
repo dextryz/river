@@ -1,26 +1,49 @@
 #!/bin/sh
+# ~/.config/river/init
 
-# === ENVIRONMENT ===
-export WLR_NO_HARDWARE_CURSORS=1
-#export GDK_SCALE=2
-#export QT_SCALE_FACTOR=2
-#export XCURSOR_SIZE=32
-
+# ThinkBook 16 G7+ IAH — Intel Arc 140T (display) + RTX 5060 Mobile (offload), Fedora 44
+export XDG_CURRENT_DESKTOP=river
+export XDG_SESSION_TYPE=wayland   # belt-and-suspenders if also unset
 export WLR_RENDERER=vulkan
 
-export WLR_DRM_NO_ATOMIC=1        # helps on some drivers
-export LIBVA_DRIVER_NAME=radeonsi  # or nvidia/iHD depending on your GPU
-export MOZ_ENABLE_WAYLAND=1
+# === ENVIRONMENT ===
+# Pin compositor to the Intel iGPU by stable PCI path (NOT cardN — that reshuffles
+# across kernels and caused the post-F44 black screen). Intel = 0000:00:02.0.
+export WLR_DRM_DEVICES=/dev/dri/by-path/pci-0000:00:02.0-card
+
+export LIBVA_DRIVER_NAME=iHD          # Intel Arc media engine (was wrongly radeonsi)
+# Optional: pin VA-API to the Intel render node if anything ever grabs NVIDIA's.
+#export LIBVA_DRM_DEVICE=/dev/dri/by-path/pci-0000:00:02.0-render
+export MOZ_ENABLE_WAYLAND=1           # default on modern Firefox; harmless to keep
 export CLUTTER_BACKEND=wayland
 export SDL_VIDEODRIVER=wayland
-export _JAVA_AWT_WM_NONREPARENTING=1
+export QT_QPA_PLATFORM="wayland;xcb"  # prefer Wayland, fall back to XWayland
+export _JAVA_AWT_WM_NONREPARENTING=1  # fixes blank/grey Java app windows under tiling WMs
+
+systemctl --user import-environment \
+    WAYLAND_DISPLAY \
+    XDG_CURRENT_DESKTOP \
+    XDG_SESSION_TYPE \
+    DISPLAY
+
+dbus-update-activation-environment --systemd \
+    WAYLAND_DISPLAY \
+    XDG_CURRENT_DESKTOP \
+    XDG_SESSION_TYPE \
+    DISPLAY
+
+# Scaling left to the compositor (per-output, set in DISPLAY section below).
+# Do NOT set GDK_SCALE / QT_SCALE_FACTOR — they conflict with Wayland fractional scaling.
+
+# To run something on the NVIDIA dGPU (games, CUDA, etc.), prefix the command:
+#   __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only \
+#   __GLX_VENDOR_LIBRARY_NAME=nvidia <command>
 
 # === CURSOR ===
 riverctl xcursor-theme default 32
 
 # === INPUT ===
 riverctl input pointer-6127-25050-XCTECH_Legion_M6X_SE_Wired accel-profile flat
-#riverctl input pointer-6127-25050-XCTECH_Legion_M6X_SE_Wired pointer-accel 0
 riverctl input pointer-6127-25050-XCTECH_Legion_M6X_SE_Wired pointer-accel 0.5
 riverctl input pointer-10182-489-GXTP5100:00_27C6:01E9 natural-scroll enabled
 riverctl input pointer-10182-489-GXTP5100:00_27C6:01E9 tap enabled
@@ -31,7 +54,6 @@ rivertile -view-padding 6 -outer-padding 6 &
 
 # === KEYBINDINGS ===
 mod="Super"
-
 riverctl map normal $mod Return spawn ghostty
 riverctl map normal $mod D spawn fuzzel
 riverctl map normal $mod Q close
@@ -61,19 +83,14 @@ riverctl map normal $mod 0 set-focused-tags $(( (1 << 32) - 1 ))
 #riverctl border-color-focused 0xcba6f7
 #riverctl border-color-unfocused 0x313244
 #riverctl border-width 2
-#riverctl border-width 9
-#riverctl border-color-focused 0xFF0000
-#riverctl border-color-unfocused 0x333333
 
-# Screen brightness
-ddcutil setvcp 10 45
-
-# === AUTOSTART ===
-#waybar &
-
-# === DISPLAY ===
-#wlr-randr --output DP-2 --mode 3840x2160@60 --scale 2.0
-wlr-randr --output DP-2 --mode 3840x2160@60 --scale 1.25 --pos 0,0
+# === DISPLAY (configure outputs before spawning clients) ===
+# With the compositor pinned to one card, connectors use bare names again (no cardN- prefix).
+wlr-randr --output DP-1 --mode 3840x2160@60 --scale 1.25 --pos 0,0
 wlr-randr --output eDP-1 --off
 
+# === AUTOSTART ===
+ddcutil setvcp 10 40 &
 swaybg -i ~/vault/02-areas/ryūjin.png -m fill &
+
+waybar &
